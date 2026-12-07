@@ -7,9 +7,12 @@
     "DDD"
   ],
   "key": {
-    "D": { "item": "minecraft:diamond" },
-    "N": { "item": "minecraft:netherite_ingot" },
-    "T": { "item": "minecraft:totem_of_undying" }
+    "D": "minecraft:diamond",
+    "N": "minecraft:netherite_ingot",
+    "T": "minecraft:totem_of_undying"
   },
-  "result": { "id": "borrowedlives:life_heart", "count": 1 }
+  "result": {
+    "id": "borrowedlives:life_heart",
+    "count": 1
+  }
 }

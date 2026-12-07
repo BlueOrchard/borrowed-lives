@@ -1,5 +1,7 @@
 package com.borrowedlives.lives;
 
+import java.util.Set;
+
 import com.borrowedlives.BorrowedLives;
 
 import net.minecraft.server.level.ServerLevel;
@@ -24,7 +26,7 @@ public final class LivesEvents {
     static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             LivesManager.sync(player);
-            if (LivesManager.isActive(player.server) && !LivesManager.applyPendingRevive(player)) {
+            if (LivesManager.isActive(player.level().getServer()) && !LivesManager.applyPendingRevive(player)) {
                 LivesManager.enforceSpectator(player);
             }
         }
@@ -33,7 +35,7 @@ public final class LivesEvents {
     // Lowest priority so a death another mod cancels does not cost a life.
     @SubscribeEvent(priority = EventPriority.LOWEST)
     static void onDeath(LivingDeathEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && LivesManager.isActive(player.server)) {
+        if (event.getEntity() instanceof ServerPlayer player && LivesManager.isActive(player.level().getServer())) {
             LivesManager.onDeath(player);
         }
     }
@@ -44,7 +46,7 @@ public final class LivesEvents {
             return;
         }
         LivesManager.sync(player);
-        if (!LivesManager.isActive(player.server) || event.isEndConquered() || LivesManager.getLives(player) > 0) {
+        if (!LivesManager.isActive(player.level().getServer()) || event.isEndConquered() || LivesManager.getLives(player) > 0) {
             return;
         }
         // Their soul was redeemed while they were still on the death screen.
@@ -54,10 +56,10 @@ public final class LivesEvents {
         LivesManager.enforceSpectator(player);
         // Send the new spectator back to where they died, so they can watch over their soul.
         player.getLastDeathLocation().ifPresent(pos -> {
-            ServerLevel level = player.server.getLevel(pos.dimension());
+            ServerLevel level = player.level().getServer().getLevel(pos.dimension());
             if (level != null) {
                 player.teleportTo(level, pos.pos().getX() + 0.5, pos.pos().getY(), pos.pos().getZ() + 0.5,
-                        player.getYRot(), player.getXRot());
+                        Set.of(), player.getYRot(), player.getXRot(), true);
             }
         });
     }

@@ -24,7 +24,7 @@ public final class LivesCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("lives")
-                .requires(source -> source.hasPermission(2))
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("get")
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(LivesCommand::get)))

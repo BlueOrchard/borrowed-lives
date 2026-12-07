@@ -1,21 +1,21 @@
 package com.borrowedlives.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.borrowedlives.BorrowedLives;
 
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.HumanoidArm;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 /** Draws a heart with the remaining lives in it, just left of the hotbar. */
 public final class LivesHud {
-    private static final ResourceLocation HEART = BorrowedLives.id("textures/gui/life_heart.png");
+    private static final Identifier HEART = BorrowedLives.id("textures/gui/life_heart.png");
     private static final int WIDTH = 17;
     private static final int HEIGHT = 16;
     private static final int GAP = 4;
@@ -36,11 +36,11 @@ public final class LivesHud {
         event.registerAbove(VanillaGuiLayers.HOTBAR, BorrowedLives.id("lives"), LivesHud::render);
     }
 
-    private static void render(GuiGraphics graphics, DeltaTracker delta) {
+    private static void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         int lives = ClientLives.lives;
-        if (player == null || mc.options.hideGui || player.isSpectator() || lives <= 0) {
+        if (player == null || mc.gui.hud.isHidden() || player.isSpectator() || lives <= 0) {
             return;
         }
 
@@ -51,8 +51,7 @@ public final class LivesHud {
         }
         int y = graphics.guiHeight() - HOTBAR_HEIGHT + (HOTBAR_HEIGHT - HEIGHT) / 2;
 
-        RenderSystem.enableBlend();
-        graphics.blit(HEART, x, y, 0, 0, WIDTH, HEIGHT, WIDTH, HEIGHT);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, HEART, x, y, 0, 0, WIDTH, HEIGHT, WIDTH, HEIGHT);
 
         Font font = mc.font;
         String text = Integer.toString(lives);
@@ -60,10 +59,10 @@ public final class LivesHud {
         int textX = x + (WIDTH - (font.width(text) - 1)) / 2;
         int textY = y + 3;
         // A dark outline keeps the number readable against the red heart, whatever its colour.
-        graphics.drawString(font, text, textX + 1, textY, OUTLINE, false);
-        graphics.drawString(font, text, textX - 1, textY, OUTLINE, false);
-        graphics.drawString(font, text, textX, textY + 1, OUTLINE, false);
-        graphics.drawString(font, text, textX, textY - 1, OUTLINE, false);
-        graphics.drawString(font, text, textX, textY, lives == 1 ? RED : lives == 2 ? YELLOW : GREEN, false);
+        graphics.text(font, text, textX + 1, textY, OUTLINE, false);
+        graphics.text(font, text, textX - 1, textY, OUTLINE, false);
+        graphics.text(font, text, textX, textY + 1, OUTLINE, false);
+        graphics.text(font, text, textX, textY - 1, OUTLINE, false);
+        graphics.text(font, text, textX, textY, lives == 1 ? RED : lives == 2 ? YELLOW : GREEN, false);
     }
 }

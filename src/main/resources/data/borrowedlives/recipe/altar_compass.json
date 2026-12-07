@@ -2,8 +2,11 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "minecraft:compass" },
-    { "item": "minecraft:diamond" }
+    "minecraft:compass",
+    "minecraft:diamond"
   ],
-  "result": { "id": "borrowedlives:altar_compass", "count": 1 }
+  "result": {
+    "id": "borrowedlives:altar_compass",
+    "count": 1
+  }
 }

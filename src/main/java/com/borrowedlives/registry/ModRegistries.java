@@ -16,10 +16,8 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 import net.minecraft.world.level.material.MapColor;
@@ -49,24 +47,24 @@ public final class ModRegistries {
 
     // Unbreakable in survival and immune to explosions, so an altar can never be moved or destroyed.
     public static final DeferredBlock<AltarBlock> ALTAR = BLOCKS.registerBlock("altar", AltarBlock::new,
-            BlockBehaviour.Properties.of()
+            properties -> properties
                     .mapColor(MapColor.DEEPSLATE)
                     .strength(-1.0F, 3600000.0F)
                     .noLootTable()
                     .noOcclusion()
                     .lightLevel(state -> 7)
-                    .pushReaction(PushReaction.BLOCK));
+                    .pushReaction(PushReaction.IMMOVEABLE));
     public static final DeferredItem<BlockItem> ALTAR_ITEM = ITEMS.registerSimpleBlockItem("altar", ALTAR);
 
     public static final Supplier<BlockEntityType<AltarBlockEntity>> ALTAR_BLOCK_ENTITY = BLOCK_ENTITIES.register("altar",
-            () -> BlockEntityType.Builder.of(AltarBlockEntity::new, ALTAR.get()).build(null));
+            () -> new BlockEntityType<>(AltarBlockEntity::new, ALTAR.get()));
 
     public static final DeferredItem<SoulItem> SOUL = ITEMS.registerItem("soul", SoulItem::new,
-            new Item.Properties().stacksTo(1).fireResistant().rarity(Rarity.EPIC));
+            properties -> properties.stacksTo(1).fireResistant().rarity(Rarity.EPIC));
     public static final DeferredItem<LifeHeartItem> LIFE_HEART = ITEMS.registerItem("life_heart", LifeHeartItem::new,
-            new Item.Properties().stacksTo(16).fireResistant().rarity(Rarity.RARE));
+            properties -> properties.stacksTo(16).fireResistant().rarity(Rarity.RARE));
     public static final DeferredItem<AltarCompassItem> ALTAR_COMPASS = ITEMS.registerItem("altar_compass",
-            AltarCompassItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
+            AltarCompassItem::new, properties -> properties.stacksTo(1).rarity(Rarity.UNCOMMON));
 
     public static final DeferredHolder<StructureType<?>, StructureType<AltarStructure>> ALTAR_STRUCTURE =
             STRUCTURE_TYPES.register("altar", () -> () -> AltarStructure.CODEC);

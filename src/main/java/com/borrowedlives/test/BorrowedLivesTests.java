@@ -1,6 +1,9 @@
 package com.borrowedlives.test;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
 import com.borrowedlives.Config;
 import com.borrowedlives.BorrowedLives;
@@ -12,9 +15,12 @@ import com.borrowedlives.soul.Requirement;
 import com.borrowedlives.soul.SoulData;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,20 +31,57 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.loot.LootTable;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 /** Server-side checks of the rules in SPEC.md. Run with the gameTestServer Gradle run. */
-@GameTestHolder(BorrowedLives.MODID)
-@PrefixGameTestTemplate(false)
 public class BorrowedLivesTests {
+    private static final DeferredRegister<Consumer<GameTestHelper>> FUNCTIONS =
+            DeferredRegister.create(Registries.TEST_FUNCTION, BorrowedLives.MODID);
+    private static final Map<String, Consumer<GameTestHelper>> TESTS = new LinkedHashMap<>();
+
+    static {
+        TESTS.put("new_player_starts_with_max_lives", BorrowedLivesTests::newPlayerStartsWithMaxLives);
+        TESTS.put("real_death_costs_one_life", BorrowedLivesTests::realDeathCostsOneLife);
+        TESTS.put("last_life_drops_soul_and_spectates", BorrowedLivesTests::lastLifeDropsSoulAndSpectates);
+        TESTS.put("soul_cannot_be_damaged", BorrowedLivesTests::soulCannotBeDamaged);
+        TESTS.put("altar_revives_when_requirement_is_paid", BorrowedLivesTests::altarRevivesWhenRequirementIsPaid);
+        TESTS.put("wrong_item_is_not_taken", BorrowedLivesTests::wrongItemIsNotTaken);
+        TESTS.put("soul_can_be_taken_back_with_progress", BorrowedLivesTests::soulCanBeTakenBackWithProgress);
+        TESTS.put("stale_soul_is_rejected", BorrowedLivesTests::staleSoulIsRejected);
+        TESTS.put("life_heart_restores_one_life_up_to_max", BorrowedLivesTests::lifeHeartRestoresOneLifeUpToMax);
+        TESTS.put("shrine_generates_with_altar", BorrowedLivesTests::shrineGeneratesWithAltar);
+        TESTS.put("data_files_load", BorrowedLivesTests::dataFilesLoad);
+        TESTS.forEach((name, test) -> FUNCTIONS.register(name, () -> test));
+    }
+
+    public static void register(IEventBus modEventBus) {
+        FUNCTIONS.register(modEventBus);
+        modEventBus.addListener(BorrowedLivesTests::registerTests);
+    }
+
+    // Only fired when game tests are enabled, such as by the gameTestServer run.
+    private static void registerTests(RegisterGameTestsEvent event) {
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(BorrowedLives.id("default"),
+                new TestEnvironmentDefinition.AllOf(List.of()));
+        for (String name : TESTS.keySet()) {
+            event.registerTest(BorrowedLives.id(name), new FunctionGameTestInstance(
+                    ResourceKey.create(Registries.TEST_FUNCTION, BorrowedLives.id(name)),
+                    new TestData<>(environment, BorrowedLives.id("empty"), 100, 0, true)));
+        }
+    }
+
     private static final BlockPos CENTRE = new BlockPos(2, 1, 2);
 
     @SuppressWarnings("removal")
     private static ServerPlayer player(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        // A player whose client has not finished loading cannot be hurt, and a mock never loads on its own.
+        player.connection.markClientLoaded();
         player.setGameMode(GameType.SURVIVAL);
-        player.moveTo(helper.absoluteVec(CENTRE.getCenter()));
+        player.snapTo(helper.absoluteVec(Vec3.atCenterOf(CENTRE)));
         return player;
     }
 
@@ -49,7 +92,7 @@ public class BorrowedLivesTests {
     }
 
     private static ItemEntity findSoul(ServerPlayer owner) {
-        List<ItemEntity> souls = owner.serverLevel().getEntitiesOfClass(ItemEntity.class,
+        List<ItemEntity> souls = owner.level().getEntitiesOfClass(ItemEntity.class,
                 owner.getBoundingBox().inflate(4), entity -> {
                     SoulData data = entity.getItem().get(ModRegistries.SOUL_DATA);
                     return data != null && data.owner().equals(owner.getUUID());
@@ -69,27 +112,24 @@ public class BorrowedLivesTests {
 
     private static AltarBlockEntity altar(GameTestHelper helper) {
         helper.setBlock(CENTRE, ModRegistries.ALTAR.get());
-        return (AltarBlockEntity) helper.getBlockEntity(CENTRE);
+        return helper.getBlockEntity(CENTRE, AltarBlockEntity.class);
     }
 
-    @GameTest(template = "empty")
     public static void newPlayerStartsWithMaxLives(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         check(helper, LivesManager.getLives(player) == Config.maxLives(), "New player should start at maxLives");
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void realDeathCostsOneLife(GameTestHelper helper) {
         ServerPlayer player = player(helper);
-        player.kill();
+        player.kill(helper.getLevel());
         check(helper, player.isDeadOrDying(), "Player should have died");
         check(helper, LivesManager.getLives(player) == Config.maxLives() - 1, "A death should cost exactly one life");
         check(helper, findSoul(player) == null, "No soul should drop while lives remain");
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void lastLifeDropsSoulAndSpectates(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         LivesManager.setLives(player, 1);
@@ -101,11 +141,10 @@ public class BorrowedLivesTests {
         check(helper, soul != null, "A soul should drop on the final death");
         SoulData data = soul.getItem().get(ModRegistries.SOUL_DATA);
         check(helper, !data.revealed() && data.deposited() == 0, "A fresh soul should be unrevealed and unpaid");
-        check(helper, LivesManager.isSoulCurrent(player.server, data), "A fresh soul should be current");
+        check(helper, LivesManager.isSoulCurrent(player.level().getServer(), data), "A fresh soul should be current");
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void soulCannotBeDamaged(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         LivesManager.setLives(player, 0);
@@ -113,14 +152,13 @@ public class BorrowedLivesTests {
         ServerLevel level = helper.getLevel();
 
         check(helper, soul.fireImmune(), "Soul should be immune to fire and lava");
-        soul.hurt(level.damageSources().explosion(null, null), 100.0F);
-        soul.hurt(level.damageSources().cactus(), 100.0F);
-        soul.hurt(level.damageSources().lava(), 100.0F);
+        soul.hurtServer(level, level.damageSources().explosion(null, null), 100.0F);
+        soul.hurtServer(level, level.damageSources().cactus(), 100.0F);
+        soul.hurtServer(level, level.damageSources().lava(), 100.0F);
         check(helper, soul.isAlive(), "Soul should survive explosions, cactus and lava");
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void altarRevivesWhenRequirementIsPaid(GameTestHelper helper) {
         ServerPlayer dead = player(helper);
         ServerPlayer friend = player(helper);
@@ -156,7 +194,6 @@ public class BorrowedLivesTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void wrongItemIsNotTaken(GameTestHelper helper) {
         ServerPlayer dead = player(helper);
         ServerPlayer friend = player(helper);
@@ -172,7 +209,6 @@ public class BorrowedLivesTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void soulCanBeTakenBackWithProgress(GameTestHelper helper) {
         ServerPlayer dead = player(helper);
         ServerPlayer friend = player(helper);
@@ -182,14 +218,13 @@ public class BorrowedLivesTests {
         friend.setShiftKeyDown(true);
         altar.useEmptyHanded(friend);
         check(helper, altar.getSoul().isEmpty(), "Sneak-use should take the soul off the altar");
-        ItemStack returned = friend.getInventory().items.stream()
+        ItemStack returned = friend.getInventory().getNonEquipmentItems().stream()
                 .filter(stack -> stack.has(ModRegistries.SOUL_DATA)).findFirst().orElse(ItemStack.EMPTY);
         check(helper, !returned.isEmpty(), "The soul should go to the player's inventory");
         check(helper, returned.get(ModRegistries.SOUL_DATA).revealed(), "The soul should stay revealed");
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void staleSoulIsRejected(GameTestHelper helper) {
         ServerPlayer dead = player(helper);
         ServerPlayer friend = player(helper);
@@ -209,7 +244,6 @@ public class BorrowedLivesTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void lifeHeartRestoresOneLifeUpToMax(GameTestHelper helper) {
         ServerPlayer player = player(helper);
         ItemStack hearts = new ItemStack(ModRegistries.LIFE_HEART.get(), 2);
@@ -225,7 +259,6 @@ public class BorrowedLivesTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void shrineGeneratesWithAltar(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos origin = helper.absolutePos(CENTRE);
@@ -234,7 +267,7 @@ public class BorrowedLivesTests {
                 "place structure borrowedlives:altar " + origin.getX() + " " + origin.getY() + " " + origin.getZ());
 
         // The shrine fills part of the chunk it was placed in, at the local ground height.
-        ChunkPos chunk = new ChunkPos(origin);
+        ChunkPos chunk = ChunkPos.containing(origin);
         boolean found = BlockPos.betweenClosedStream(chunk.getMinBlockX(), origin.getY() - 12, chunk.getMinBlockZ(),
                 chunk.getMaxBlockX(), origin.getY() + 12, chunk.getMaxBlockZ())
                 .anyMatch(pos -> level.getBlockState(pos).is(ModRegistries.ALTAR.get())
@@ -244,18 +277,17 @@ public class BorrowedLivesTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty")
     public static void dataFilesLoad(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         check(helper, level.getServer().reloadableRegistries().getLootTable(Requirement.TABLE) != LootTable.EMPTY,
                 "The revive requirement table should load");
         for (String recipe : List.of("life_heart", "altar_compass")) {
-            check(helper, level.getRecipeManager().byKey(BorrowedLives.id(recipe)).isPresent(), "Missing recipe: " + recipe);
+            check(helper, level.getServer().getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, BorrowedLives.id(recipe))).isPresent(), "Missing recipe: " + recipe);
         }
-        var structures = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
-        check(helper, structures.containsKey(ResourceKey.create(Registries.STRUCTURE, BorrowedLives.id("altar"))),
+        var structures = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        check(helper, structures.containsKey(BorrowedLives.id("altar")),
                 "The altar structure should be registered");
-        check(helper, structures.getTag(AltarCompassItem.ALTARS).map(tag -> tag.size() == 1).orElse(false),
+        check(helper, structures.get(AltarCompassItem.ALTARS).map(tag -> tag.size() == 1).orElse(false),
                 "The altar structure tag should contain the altar");
         helper.succeed();
     }
