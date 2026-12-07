@@ -42,7 +42,7 @@ public record Requirement(Item item, int count) {
                 return new Requirement(stack.getItem(), stack.getCount());
             }
         }
-        BorrowedLives.LOGGER.warn("Loot table {} produced nothing; falling back to cobblestone", TABLE.location());
+        BorrowedLives.LOGGER.warn("Loot table {} produced nothing; falling back to cobblestone", TABLE.identifier());
         return new Requirement(Items.COBBLESTONE, 64);
     }
 }

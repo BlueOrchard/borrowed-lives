@@ -1,5 +1,6 @@
 package com.borrowedlives.lives;
 
+import java.util.Set;
 import java.util.UUID;
 
 import com.borrowedlives.Config;
@@ -28,7 +29,7 @@ public final class LivesManager {
 
     /** Returns the player's lives, giving them the configured maximum the first time they are seen. */
     public static int getLives(ServerPlayer player) {
-        LivesData data = LivesData.get(player.server);
+        LivesData data = LivesData.get(player.level().getServer());
         var stored = data.getLives(player.getUUID());
         if (stored.isPresent()) {
             return stored.getAsInt();
@@ -48,7 +49,7 @@ public final class LivesManager {
         if (updated == old) {
             return;
         }
-        LivesData data = LivesData.get(player.server);
+        LivesData data = LivesData.get(player.level().getServer());
         data.setLives(player.getUUID(), updated);
         sync(player);
 
@@ -56,7 +57,7 @@ public final class LivesManager {
             UUID soulId = UUID.randomUUID();
             data.setSoulId(player.getUUID(), soulId);
             SoulItem.drop(player, soulId);
-            player.server.getPlayerList().broadcastSystemMessage(
+            player.level().getServer().getPlayerList().broadcastSystemMessage(
                     Component.translatable("borrowedlives.eliminated", player.getDisplayName())
                             .withStyle(ChatFormatting.RED),
                     false);
@@ -67,9 +68,9 @@ public final class LivesManager {
         } else if (old == 0) {
             data.setSoulId(player.getUUID(), null);
             data.setPendingRevive(player.getUUID(), null);
-            GameType mode = player.server.getDefaultGameType();
+            GameType mode = player.level().getServer().getDefaultGameType();
             player.setGameMode(mode == GameType.SPECTATOR ? GameType.SURVIVAL : mode);
-            player.server.getPlayerList().broadcastSystemMessage(
+            player.level().getServer().getPlayerList().broadcastSystemMessage(
                     Component.translatable("borrowedlives.revived", player.getDisplayName())
                             .withStyle(ChatFormatting.GREEN),
                     false);
@@ -120,14 +121,14 @@ public final class LivesManager {
 
     /** Carries out a waiting altar revive, if there is one and the player is alive to receive it. */
     public static boolean applyPendingRevive(ServerPlayer player) {
-        GlobalPos altar = LivesData.get(player.server).getPendingRevive(player.getUUID());
+        GlobalPos altar = LivesData.get(player.level().getServer()).getPendingRevive(player.getUUID());
         if (altar == null || !player.isAlive()) {
             return false;
         }
-        ServerLevel level = player.server.getLevel(altar.dimension());
+        ServerLevel level = player.level().getServer().getLevel(altar.dimension());
         if (level != null) {
             player.teleportTo(level, altar.pos().getX() + 0.5, altar.pos().getY() + 1.0, altar.pos().getZ() + 0.5,
-                    player.getYRot(), player.getXRot());
+                    Set.of(), player.getYRot(), player.getXRot(), true);
         }
         revive(player);
         return true;
@@ -145,7 +146,7 @@ public final class LivesManager {
         if (!player.connection.hasChannel(LivesPayload.TYPE)) {
             return;
         }
-        int lives = isActive(player.server) ? getLives(player) : LivesPayload.INACTIVE;
+        int lives = isActive(player.level().getServer()) ? getLives(player) : LivesPayload.INACTIVE;
         PacketDistributor.sendToPlayer(player, new LivesPayload(lives));
     }
 }

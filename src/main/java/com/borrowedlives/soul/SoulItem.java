@@ -1,6 +1,6 @@
 package com.borrowedlives.soul;
 
-import java.util.List;
+import java.util.function.Consumer;
 import java.util.UUID;
 
 import com.borrowedlives.registry.ModRegistries;
@@ -14,6 +14,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 
 /** The soul a player leaves behind on their final death. Carry it to an altar to bring them back. */
 public class SoulItem extends Item {
@@ -23,9 +24,9 @@ public class SoulItem extends Item {
 
     /** Drops a new soul for the player where they stand, with a freshly rolled requirement. */
     public static void drop(ServerPlayer player, UUID soulId) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         ItemStack stack = new ItemStack(ModRegistries.SOUL.get());
-        stack.set(ModRegistries.SOUL_DATA, new SoulData(player.getUUID(), player.getGameProfile().getName(), soulId,
+        stack.set(ModRegistries.SOUL_DATA, new SoulData(player.getUUID(), player.getGameProfile().name(), soulId,
                 Requirement.roll(level), 0, false));
 
         ItemEntity entity = new ItemEntity(level, player.getX(), player.getY(), player.getZ(), stack);
@@ -54,19 +55,20 @@ public class SoulItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
+            Consumer<Component> tooltip, TooltipFlag flag) {
         SoulData data = stack.get(ModRegistries.SOUL_DATA);
         if (data == null) {
             return;
         }
         if (data.revealed()) {
             Requirement requirement = data.requirement();
-            tooltip.add(Component.translatable("item.borrowedlives.soul.requirement", requirement.count(),
-                    requirement.item().getDescription()).withStyle(ChatFormatting.GOLD));
-            tooltip.add(Component.translatable("item.borrowedlives.soul.progress", data.deposited(), requirement.count())
+            tooltip.accept(Component.translatable("item.borrowedlives.soul.requirement", requirement.count(),
+                    Component.translatable(requirement.item().getDescriptionId())).withStyle(ChatFormatting.GOLD));
+            tooltip.accept(Component.translatable("item.borrowedlives.soul.progress", data.deposited(), requirement.count())
                     .withStyle(ChatFormatting.GRAY));
         } else {
-            tooltip.add(Component.translatable("item.borrowedlives.soul.unrevealed").withStyle(ChatFormatting.GRAY));
+            tooltip.accept(Component.translatable("item.borrowedlives.soul.unrevealed").withStyle(ChatFormatting.GRAY));
         }
     }
 }

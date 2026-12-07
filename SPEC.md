@@ -4,7 +4,7 @@ A mod that gives each player a limited number of lives. The aim is team-based
 co-op play where every moment can be tense, without being as punishing as
 Hardcore mode: death is costly, but teammates can bring you back.
 
-**Platform:** Minecraft 1.21.1, NeoForge, required on both server and client.
+**Platform:** Minecraft 26.3, NeoForge, required on both server and client.
 
 ## Lives
 
@@ -91,6 +91,9 @@ Accepted consequences:
 
 ## Config
 
+Per-world settings, in `<world>/syncedconfig/borrowedlives-synced.toml` and
+sent to every client.
+
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `maxLives` | 3 | Starting and maximum lives per player |
@@ -102,7 +105,7 @@ Accepted consequences:
 - Build with `gradlew build`; the jar lands in `build/libs`.
 - `gradlew runGameTestServer` runs the automated checks of these rules.
 - `gradlew runClient` starts the game with the mod for manual testing.
-- Gradle must run on JDK 17 or newer; it fetches the Java 21 toolchain itself.
+- Gradle must run on JDK 17 or newer; it fetches the Java 25 toolchain itself.
 
 ## Build order
 

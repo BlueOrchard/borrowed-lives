@@ -20,10 +20,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Prediction;
+import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 public class AltarBlockEntity extends BlockEntity {
     private ItemStack soul = ItemStack.EMPTY;
@@ -42,7 +46,7 @@ public class AltarBlockEntity extends BlockEntity {
             SoulData data = stack.get(ModRegistries.SOUL_DATA);
             if (data == null) {
                 message(player, Component.translatable("borrowedlives.altar.empty"));
-            } else if (!LivesManager.isSoulCurrent(player.server, data)) {
+            } else if (!LivesManager.isSoulCurrent(player.level().getServer(), data)) {
                 message(player, Component.translatable("borrowedlives.altar.faded").withStyle(ChatFormatting.GRAY));
             } else {
                 soul = stack.split(1);
@@ -78,7 +82,10 @@ public class AltarBlockEntity extends BlockEntity {
             message(player, Component.translatable("borrowedlives.altar.empty"));
         } else if (player.isShiftKeyDown()) {
             // Progress stays on the soul, so nothing is lost by moving it to another altar.
-            player.getInventory().placeItemBackInInventory(soul);
+            player.getInventory().add(soul);
+            if (!soul.isEmpty()) {
+                player.drop(soul, false, Prediction.SERVER_ONLY);
+            }
             soul = ItemStack.EMPTY;
             update();
             play(SoundEvents.ITEM_PICKUP, 0.6F);
@@ -104,13 +111,13 @@ public class AltarBlockEntity extends BlockEntity {
         if (data != null) {
             Requirement requirement = data.requirement();
             message(player, Component.translatable("borrowedlives.altar.status", data.ownerName(), requirement.count(),
-                    requirement.item().getDescription(), data.deposited(), requirement.count())
+                    Component.translatable(requirement.item().getDescriptionId()), data.deposited(), requirement.count())
                     .withStyle(ChatFormatting.GOLD));
         }
     }
 
     private static void message(ServerPlayer player, Component text) {
-        player.displayClientMessage(text, true);
+        player.sendOverlayMessage(text);
     }
 
     private void play(SoundEvent sound, float volume) {
@@ -126,20 +133,28 @@ public class AltarBlockEntity extends BlockEntity {
         }
     }
 
+    // Survival players cannot break an altar, but if one is removed some other way the soul on it must not be lost.
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        // Written even when empty: an empty tag would be ignored by the client, leaving a removed soul on show.
-        tag.putBoolean("has_soul", !soul.isEmpty());
-        if (!soul.isEmpty()) {
-            tag.put("soul", soul.save(registries));
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level != null && !soul.isEmpty()) {
+            Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, soul);
         }
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        soul = tag.contains("soul") ? ItemStack.parseOptional(registries, tag.getCompound("soul")) : ItemStack.EMPTY;
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        // Written even when empty: an empty tag would be ignored by the client, leaving a removed soul on show.
+        output.putBoolean("has_soul", !soul.isEmpty());
+        if (!soul.isEmpty()) {
+            output.store("soul", ItemStack.CODEC, soul);
+        }
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        soul = input.read("soul", ItemStack.CODEC).orElse(ItemStack.EMPTY);
     }
 
     @Override

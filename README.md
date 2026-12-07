@@ -1,6 +1,6 @@
 # Borrowed Lives
 
-A Minecraft mod for NeoForge 1.21.1 that gives every player a limited number
+A Minecraft mod for NeoForge 26.3 that gives every player a limited number
 of lives. Lose them all and you are out, until your teammates carry your soul
 to an altar and pay whatever it demands.
 
@@ -55,7 +55,8 @@ Operators only.
 
 ## Configuration
 
-Settings are per world, in `serverconfig/borrowedlives-server.toml`.
+Settings are per world, in `syncedconfig/borrowedlives-synced.toml` inside the
+world folder.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -70,11 +71,11 @@ The mod does nothing in vanilla Hardcore worlds.
 ## Installing
 
 Borrowed Lives is needed on both the server and every client. Put the jar in
-the `mods` folder of a NeoForge 1.21.1 installation.
+the `mods` folder of a NeoForge 26.3 installation.
 
 ## Building from source
 
-Gradle needs JDK 17 or newer to run and downloads the Java 21 toolchain it
+Gradle needs JDK 17 or newer to run and downloads the Java 25 toolchain it
 compiles with.
 
 ```bash
